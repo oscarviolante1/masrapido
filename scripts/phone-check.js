@@ -425,6 +425,24 @@ async function details(browser) {
       await p.waitForFunction(() => document.querySelectorAll('#runs tbody tr').length === 2);
       return true;
     },
+    'plans changed in two tabs are both kept, even with a form open': async (p) => {
+      const other = await p.context().newPage(), count = () => p.evaluate(() => JSON.parse(localStorage.getItem('masrapido-plan-v1')).items.length);
+      const add = async (tab, km) => { await tab.locator('#add').tap(); await tab.getByLabel('Distance (km)').fill(km); await save(tab); };
+      await other.goto(page);
+      await other.locator('#add').tap();
+      await add(p, '9');
+      await other.waitForTimeout(200);
+      await other.getByLabel('Distance (km)').fill('5');
+      await save(other);
+      await p.waitForFunction(() => document.querySelectorAll('#days button.day').length === 2);
+      // The run being changed is the same one after the other tab has saved.
+      await other.locator('button.day').first().tap();
+      await add(p, '7');
+      await other.waitForTimeout(200);
+      await other.getByLabel('Distance (km)').fill('6');
+      await save(other);
+      return await count() === 3;
+    },
     'the header does not offer to load on the screen for loading': async (p) => { await tab(p, 'Runs'); return !(await p.getByText('Load your own').isVisible()); },
     '\u201cno clear change\u201d is not put as no improvement': async (p) => {
       const note = p.getByText('not that you have not improved');
@@ -514,6 +532,12 @@ async function atHome(browser) {
   await visible();
   await synced();
   ok('coming back to the page shows a plan changed elsewhere', /changed elsewhere/.test(await p.innerText('#days')));
+
+  fs.appendFileSync(planFile, day(2) + ',Hills,5,,,by hand\n');
+  await visible();
+  await synced();
+  ok('a row it cannot read in the plan file is pointed out', /type \u201cHills\u201d is not one this page knows/.test(await p.innerText('#notice')), await p.innerText('#notice'));
+  fs.writeFileSync(planFile, fs.readFileSync(planFile, 'utf8').replace(/.*Hills.*\n/, ''));
 
   // A plan that could not be read must never be replaced by the first run added.
   const careful = await (await browser.newContext()).newPage();

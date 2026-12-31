@@ -18,10 +18,15 @@
   const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const plan = () => own || (demo ? example : []);
 
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved && Array.isArray(saved.items)) own = saved.items;
-  } catch (e) { /* no saved plan, or storage is blocked */ }
+  let told = '';               // the last thing said about rows the service's plan file could not give
+
+  function restore() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE));
+      own = saved && Array.isArray(saved.items) ? saved.items : null;
+    } catch (e) { /* storage is blocked */ }
+  }
+  restore();
   let read = false;       // whether the service's plan has been read. Until then, saving could replace a plan nobody has seen
   function save() {
     changes++;
@@ -266,6 +271,12 @@
   const back = (key) => land(document.querySelector('.day[data-key="' + key + '"]') || $('add'));
   function cancel(p) { const key = p ? plan().indexOf(p) : -1; editing = null; draw(); back(key); }
 
+  // The plan may have been read again while the form was open, so the run is also known by what it says.
+  function without(p) {
+    const items = own || [], same = JSON.stringify(p), at = items.includes(p) ? items.indexOf(p) : items.findIndex((x) => JSON.stringify(x) === same);
+    return items.filter((x, i) => i !== at);
+  }
+
   function form(p) {
     const f = el('form', 'edit');
     f.noValidate = true;
@@ -290,7 +301,7 @@
     button('Cancel', '', () => cancel(p));
     if (p) button('Delete', '', (e) => {
       if (!e.target.dataset.sure) { e.target.dataset.sure = 'yes'; e.target.textContent = 'Delete this run?'; return; }
-      change(own.filter((x) => x !== p));
+      change(without(p));
     });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -304,7 +315,7 @@
       const next = { t: P.dayOf(t), type: type.value, km: p && far === inUnit(p.km) ? p.km : far * perUnit(), maxHr: beats,
         pace: p && pace.value === oldPace ? p.pace : P.paceText(pace.value, 1 / perUnit(), 1), note: note.value.trim() };
       week = P.weekOf(next.t);
-      change((own || []).filter((x) => x !== p).concat(next), next);
+      change(without(p).concat(next), next);
     });
     return f;
   }
@@ -320,22 +331,34 @@
 
   function load(text) {
     const { items, unreadable } = P.parsePlan(text);
-    const bad = unreadable.length ? ' ' + unreadable.length + (unreadable.length === 1 ? ' row' : ' rows') + ' could not be read. The first has \u201c' + unreadable[0].value + '\u201d as its ' + unreadable[0].column + '.' : '';
+    const bad = unreadable.length ? ' ' + P.explain(unreadable) : '';
     if (!items.length) throw new Error('There are no planned runs in this file.' + bad);
     own = items; week = null; editing = null;
     const saved = save();
     return 'Loaded a plan with ' + items.length + (items.length === 1 ? ' run.' : ' runs.') + bad + (saved ? '' : ' This browser would not save it, so you will need to load it again next time.');
   }
 
-  /* Takes the plan kept by MasRapido's own service. After the first time, a change made meanwhile, or still being typed, wins. */
+  /* Takes the plan kept by MasRapido's own service. After the first time, a change made meanwhile, or still being typed, wins.
+     Returns what the runner should know about the file, once. */
   async function fromHome() {
     const before = changes, csv = await Home.plan();
-    if (read && (editing || changes !== before)) return;
-    const first = !own;
-    own = kept = csv === null ? null : P.parsePlan(csv).items;
+    if (read && (editing || changes !== before)) return '';
+    const first = !own, { items, unreadable } = csv === null ? { items: null, unreadable: [] } : P.parsePlan(csv);
+    own = kept = items;
     read = true;
     if (first) week = null;
+    const bad = unreadable.length ? 'Your plan file: ' + P.explain(unreadable) + ' If you change the plan here, the file as it is now is kept as masrapido-plan-before.csv.' : '';
+    const news = bad !== told && bad;
+    told = bad;
+    return news;
   }
+
+  // Another tab changed the plan. Without this, the next save here would undo it.
+  window.addEventListener('storage', (e) => {
+    if (Home.on() || (e.key !== STORE && e.key !== null)) return;
+    restore();
+    if (!editing) draw();
+  });
 
   /* ---------- Controls ---------- */
   function view(which) {

@@ -27,7 +27,34 @@ test('does not mistake a Garmin file for a plan', () => {
 test('says which planned runs could not be read', () => {
   const { items, unreadable } = P.parsePlan(HEAD + '2026-01-05,Swim,5\n2026-01-06,Easy,lots\n13.13.2026,Easy,5\n2026-01-07,Tempo,6\n');
   assert.deepEqual(unreadable.map((u) => u.column), ['type', 'distance km', 'date']);
+  assert.deepEqual(unreadable.map((u) => u.row), [2, 3, 4]);
   assert.equal(items[0].type, 'threshold');
+});
+
+test('explains the first row it could not read, by its number in the file', () => {
+  const said = (rows) => P.explain(P.parsePlan(HEAD + rows).unreadable);
+  assert.equal(said('2026-01-05,Easy,5\n\n2026-01-06,Hills,5\n'), 'Row 4 could not be read. The type \u201cHills\u201d is not one this page knows. Use easy, long, interval, threshold or race.');
+  assert.match(said('03/04/2027,Easy,5\n05/04/2027,Easy,5\n'), /^2 rows could not be read. In row 2, the date \u201c03\/04\/2027\u201d could be day first or month first\. Write dates like/);
+  assert.match(said('2026-01-05,Easy,\n'), /The distance is empty\.$/);
+  assert.equal(said('2026-01-05,Easy,5\n'), '');
+});
+
+test('leaves out rest days without complaint', () => {
+  const { items, unreadable } = P.parsePlan(HEAD + '2026-01-05,Rest,\n2026-01-06,Rest day,0\n2026-01-07,Easy,5\n');
+  assert.deepEqual([items.length, unreadable.length], [1, 0]);
+});
+
+test('a plan whose distance column has another name says which one is needed', () => {
+  const text = 'Date,Type,Distance\n2026-01-05,Easy,5\n';
+  assert.ok(P.isPlan(text));
+  assert.throws(() => P.parsePlan(text), /\u201cDistance km\u201d/);
+});
+
+test('reads heart rate limits as people write them, and loses none', () => {
+  const read = (hr) => { const [p] = P.parsePlan(HEAD + '2026-01-05,Easy,5,' + hr + ',,flat\n').items; return [p.maxHr, p.note]; };
+  for (const hr of ['145', '145 bpm', '<145', '< 145', 'under 145', '135-145', '135\u2013145 bpm']) assert.deepEqual(read(hr), [145, 'flat'], hr);
+  assert.deepEqual(read(''), [null, 'flat']);
+  assert.deepEqual(read('zone 2'), [null, 'flat, heart rate: zone 2']);
 });
 
 test('weeks start on Monday', () => {
@@ -57,6 +84,20 @@ test('two runs in a day: the closer distance counts', () => {
   const { pairs, extra } = P.match([p], [short, long]);
   assert.equal(pairs.get(p), long);
   assert.deepEqual(extra, [short]);
+});
+
+test('two planned on one day: a run goes to the one it fits', () => {
+  const easy = plan(1, 'easy', 5), hard = plan(1, 'interval', 10), only = run(1, 10);
+  const { pairs } = P.match([easy, hard], [only]);
+  assert.equal(pairs.get(hard), only);
+  assert.equal(pairs.has(easy), false);
+});
+
+test('a very long plan is matched quickly', () => {
+  const items = Array.from({ length: 40000 }, (_, i) => plan(i % 3000, 'easy', 8)), runs = Array.from({ length: 3000 }, (_, i) => run(i, 8));
+  const start = performance.now();
+  assert.equal(P.match(items, runs).pairs.size, 3000);
+  assert.ok(performance.now() - start < 2000);
 });
 
 test('judges each type on what matters for it', () => {
@@ -91,6 +132,7 @@ test('totals count extra runs, and put a moved run in the week it was run', () =
 test('reads the slower end of a pace range', () => {
   assert.equal(P.paceSeconds('4:35-4:40'), 280);
   assert.equal(P.paceSeconds('easy'), null);
+  for (const pace of ['5:40', '00:05:40', '0:05:40', '5:40:00', '05:40:00']) assert.equal(P.paceSeconds(pace), 340, pace);
   assert.equal(P.paceSeconds('4:20 '.repeat(200000)), 260);
 });
 

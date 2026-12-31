@@ -24,7 +24,7 @@
 
   const isPlan = (text) => {
     const col = headerOf(A.parseCsv(text.slice(0, 2000)));
-    return 'date' in col && 'type' in col && 'distance km' in col;
+    return 'date' in col && 'type' in col && ('distance km' in col || !('time' in col));
   };
 
   function readType(s) {
@@ -32,20 +32,43 @@
     return Object.keys(TYPES).find((k) => s.includes(k)) || (/tempo/.test(s) ? 'threshold' : /recovery/.test(s) ? 'easy' : null);
   }
 
+  // A heart rate such as "145 bpm", "<145" or "140-150": the highest it may be. Null when it is something else.
+  function readMaxHr(s) {
+    const m = /^(?:<|\u2264|under|below|max\.?)?\s*(\d{2,3})(?:\s*(?:-|\u2013|to)\s*(\d{2,3}))?\s*(?:bpm)?$/i.exec(s);
+    return m ? Math.max(+m[1], +(m[2] || 0)) : null;
+  }
+
+  /* `unreadable` says for each such row its number in the file, the column, and why. */
   function parsePlan(text) {
-    const rows = A.parseCsv(text), col = headerOf(rows);
+    const rows = A.parseCsv(text, true), col = headerOf(rows);
+    if (!('distance km' in col)) throw new Error('This plan has no \u201cDistance km\u201d column. Give the column with the distances that name, in kilometres, and load the file again.');
     const get = (r, name) => (name in col ? (r[col[name]] || '').trim() : '');
     const order = A.dateOrder(rows.slice(1).map((r) => get(r, 'date')));
     const items = [], unreadable = [];
-    for (const r of rows.slice(1)) {
+    rows.forEach((r, i) => {
+      if (!i || r.every((x) => !x.trim())) return;
       const t = A.parseDate(get(r, 'date'), order === 'unclear' ? null : order);
       const type = readType(get(r, 'type'));
       const km = A.parseNumber(get(r, 'distance km'));
+      if (!(km > 0) && /\b(?:rest|off)\b/i.test(get(r, 'type'))) return;      // a day off is not a run
       const bad = t === null ? 'date' : !type ? 'type' : !(km > 0) ? 'distance km' : null;
-      if (bad) { unreadable.push({ column: bad, value: get(r, bad) }); continue; }
-      items.push({ t: dayOf(t), type, km, maxHr: A.parseNumber(get(r, 'max hr')), pace: get(r, 'pace'), note: get(r, 'details') });
-    }
+      if (bad) { unreadable.push({ row: i + 1, column: bad, value: get(r, bad), unclear: bad === 'date' && order === 'unclear' && A.parseDate(get(r, 'date'), 'dmy') !== null }); return; }
+      // A limit that is not a heart rate, such as "zone 2", is shown with the details instead of lost.
+      const limit = get(r, 'max hr'), maxHr = readMaxHr(limit) || A.parseNumber(limit);
+      const note = [get(r, 'details'), limit && limit !== '--' && !maxHr && 'heart rate: ' + limit].filter(Boolean).join(', ');
+      items.push({ t: dayOf(t), type, km, maxHr, pace: get(r, 'pace'), note });
+    });
     return { items: sort(items), unreadable };
+  }
+
+  /* What was wrong with the rows that could not be read, with the first as the example. */
+  function explain(unreadable) {
+    if (!unreadable.length) return '';
+    const u = unreadable[0], many = unreadable.length > 1, is = u.value ? ' \u201c' + u.value + '\u201d ' : ' is empty';
+    return (many ? unreadable.length + ' rows' : 'Row ' + u.row) + ' could not be read. ' + (many ? 'In row ' + u.row + ', the ' : 'The ') + (u.column === 'date'
+      ? 'date' + is + (u.unclear ? 'could be day first or month first' : u.value ? 'is not in a form this page knows' : '') + '. Write dates like 2027-05-04.'
+      : u.column === 'type' ? 'type' + is + (u.value ? 'is not one this page knows' : '') + '. Use easy, long, interval, threshold or race.'
+        : 'distance' + is + (u.value ? 'is not a number of kilometres' : '') + '.');
   }
 
   function toCsv(items) {
@@ -64,25 +87,28 @@
   /* Pairs each planned run with one real run: first on its own day, then up to two days
      away in the same week when the distance is similar. Whatever is left over is extra. */
   function match(items, runs) {
-    const left = new Set(runs), pairs = new Map();
+    const left = new Set(runs), pairs = new Map(), days = new Map();
+    for (const r of runs) { const day = dayOf(r.t); days.set(day, (days.get(day) || []).concat(r)); }
+    const on = (day) => days.get(day) || [];
     const closest = (p, options, score) => options.sort((a, b) => score(a) - score(b))[0];
     const miss = (p, r) => Math.abs(r.metres / 1000 - p.km);
-    for (const p of items) {
-      const run = closest(p, [...left].filter((r) => dayOf(r.t) === p.t), (r) => miss(p, r));
-      if (run) { pairs.set(p, run); left.delete(run); }
-    }
+    // With two planned on one day, the best fit goes first, whatever their order in the file.
+    const sameDay = items.flatMap((p) => on(p.t).map((run) => ({ p, run }))).sort((a, b) => miss(a.p, a.run) - miss(b.p, b.run));
+    for (const { p, run } of sameDay) if (!pairs.has(p) && left.has(run)) { pairs.set(p, run); left.delete(run); }
     for (const p of items) {
       if (pairs.has(p)) continue;
-      const run = closest(p, [...left].filter((r) => weekOf(r.t) === weekOf(p.t) &&
-        Math.abs(dayOf(r.t) - p.t) <= MOVED_DAYS * DAY && r.metres / 1000 >= p.km * 0.6 && r.metres / 1000 <= p.km * 1.5),
+      const near = [];
+      for (let n = -MOVED_DAYS; n <= MOVED_DAYS; n++) near.push(...on(p.t + n * DAY));
+      const run = closest(p, near.filter((r) => left.has(r) && weekOf(r.t) === weekOf(p.t) && r.metres / 1000 >= p.km * 0.6 && r.metres / 1000 <= p.km * 1.5),
       (r) => Math.abs(dayOf(r.t) - p.t) / DAY * 100 + miss(p, r));
       if (run) { pairs.set(p, run); left.delete(run); }
     }
     return { pairs, extra: [...left] };
   }
 
-  /* The times in "4:20", "4:35-4:40" or "4:20/km", in seconds. */
-  const paces = (text) => [...String(text || '').matchAll(/(\d{1,2}):([0-5]\d(?:\.\d+)?)(?!\d)/g)].map((m) => +m[1] * 60 + +m[2]);
+  /* The times in "4:20", "4:35-4:40" or "4:20/km", in seconds. Spreadsheets may write 4:20 as 00:04:20 or 4:20:00. */
+  const paces = (text) => [...String(text || '').matchAll(/(\d{1,2}):([0-5]\d(?:\.\d+)?)(?::([0-5]\d))?(?!\d)/g)]
+    .map((m) => (m[3] && +m[1] === 0 ? +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]));
 
   /* Seconds per km, the slower end of a range; null when there is none. */
   const paceSeconds = (text) => { const all = paces(text); return all.length ? all.reduce((a, b) => Math.max(a, b)) : null; };
@@ -130,7 +156,7 @@
     return out;
   }
 
-  const api = { TYPES, dayOf, weekOf, isPlan, parsePlan, toCsv, sort, match, paceSeconds, paceText, judge, totals };
+  const api = { TYPES, dayOf, weekOf, isPlan, parsePlan, explain, toCsv, sort, match, paceSeconds, paceText, judge, totals };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);

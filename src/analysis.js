@@ -24,7 +24,7 @@
 
   /* ---------- CSV ---------- */
 
-  function parseCsv(text) {
+  function parseCsv(text, keepBlank) {
     text = text.replace(/^\uFEFF/, '');
     const firstLine = text.split(/\r?\n/, 1)[0];
     const count = (c) => firstLine.split(c).length;
@@ -43,7 +43,7 @@
       else if (c !== '\r') cell += c;
     }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-    return rows.filter((r) => r.some((x) => x.trim() !== ''));
+    return rows.filter((r) => keepBlank || r.some((x) => x.trim() !== ''));
   }
 
   function parseNumber(s) {

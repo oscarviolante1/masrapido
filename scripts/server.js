@@ -26,7 +26,7 @@ const FILES = new Map([['/', 'index.html'], ['/index.html', 'index.html'],
   ...fs.readdirSync(path.join(ROOT, 'src')).filter((f) => KINDS[path.extname(f)]).map((f) => ['/src/' + f, 'src/' + f])]);
 
 function createMasRapido({ home, fetch, sleep, log = () => {}, now = Date.now }) {
-  const { runs: runsFile, plan: planFile, removedPlan } = places(home);
+  const { runs: runsFile, plan: planFile, planBefore, removedPlan } = places(home);
   let running = null, problem = null, lastTry = 0, badKey = false;
 
   /* ---------- Getting runs ---------- */
@@ -63,6 +63,11 @@ function createMasRapido({ home, fetch, sleep, log = () => {}, now = Date.now })
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file + '.new', text, { mode: 0o600 });
     fs.renameSync(file + '.new', file);
+  }
+
+  // Whether every row of a plan can be read.
+  function readable(text) {
+    try { return Plan.isPlan(text) && !Plan.parsePlan(text).unreadable.length; } catch (e) { return false; }
   }
 
   function readBody(req) {
@@ -103,7 +108,9 @@ function createMasRapido({ home, fetch, sleep, log = () => {}, now = Date.now })
     if (req.method === 'POST' && where === '/api/refresh') { await (running || syncIfDue(RETRY)); return json(status()); }
     if (req.method === 'PUT' && where === '/api/plan') {
       const text = await readBody(req);
-      if (text === null || !Plan.isPlan(text) || Plan.parsePlan(text).unreadable.length) return send(400, 'This is not a plan');
+      if (text === null || !readable(text)) return send(400, 'This is not a plan');
+      // The page saves only the rows it could read, so a file edited by hand is kept first.
+      if (fs.existsSync(planFile) && !readable(fs.readFileSync(planFile, 'utf8'))) fs.copyFileSync(planFile, planBefore);
       write(planFile, text);
       return json(status());
     }

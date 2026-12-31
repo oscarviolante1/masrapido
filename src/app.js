@@ -413,12 +413,13 @@
   }
   // Shows the runs and plan as the computer has them now.
   async function take(s) {
-    await PlanView.fromHome();
+    const news = await PlanView.fromHome();
+    if (news) say(news, true);
     if (s.lastSync && s.lastSync !== seen) {
       const csv = await Home.runs(), first = state.demo;
       if (csv) {
         const { fresh } = addRuns([csv]);
-        if (!first && fresh) say(plural(fresh, 'new run') + ' from Garmin.');
+        if (!first && fresh && !news) say(plural(fresh, 'new run') + ' from Garmin.');
         seen = s.lastSync;
       }
     }

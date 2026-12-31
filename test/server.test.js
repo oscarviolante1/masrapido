@@ -135,6 +135,20 @@ test('keeps the plan in a file, and a removed one can be brought back', async (t
   assert.equal(fs.readFileSync(path.join(s.home, 'MasRapido', 'masrapido-plan-removed.csv'), 'utf8'), PLAN);
 });
 
+test('a plan file with rows it cannot read is kept before it is replaced', async (t) => {
+  const s = await setup(t), before = path.join(s.home, 'MasRapido', 'masrapido-plan-before.csv');
+  const save = () => s.ask('PUT', '/api/plan', { headers: MINE, body: PLAN });
+  await save(); await save();
+  assert.ok(!fs.existsSync(before));
+  const byHand = PLAN + '2027-01-06,Hills,5,,,my notes\n';
+  fs.writeFileSync(s.plan, byHand);
+  await save();
+  assert.equal(fs.readFileSync(before, 'utf8'), byHand);
+  await save();
+  assert.equal(fs.readFileSync(before, 'utf8'), byHand);
+  assert.equal(fs.readFileSync(s.plan, 'utf8'), PLAN);
+});
+
 test('the Mac start-up file copes with unusual folder names', () => {
   assert.match(plist({ node: '/a/node', script: '/Users/a & <b>/server.js', log: '/l' }), /<string>\/Users\/a &amp; &lt;b&gt;\/server\.js<\/string>/);
 });
