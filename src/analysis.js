@@ -183,7 +183,8 @@
       const metres = inMetres(r, factor) ? r.dist : r.dist * factor;
       const speed = metres / r.seconds;
       // Some exports count one foot only.
-      const cadence = r.cadence && r.cadence < 110 ? r.cadence * 2 : r.cadence;
+      const steps = r.cadence && r.cadence < 110 ? r.cadence * 2 : r.cadence;
+      const cadence = steps >= 80 && steps <= 300 ? steps : null;    // an impossible number would freeze the chart
       const steady = !/treadmill|trail|virtual|indoor/i.test(r.type) &&
         metres >= SHORTEST && speed > SLOWEST && speed < FASTEST;
       return Object.assign({}, r, {

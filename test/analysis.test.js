@@ -49,6 +49,11 @@ test('tells km from miles by stride length, in metres or feet', () => {
   assert.equal(A.detectUnit([]), null);
 });
 
+test('leaves out an impossible cadence', () => {
+  const cadence = (value) => A.prepare([{ t: 0, type: 'Running', dist: 8, seconds: 2700, cadence: value }], 'km')[0].cadence;
+  assert.deepEqual([82, 165, null, 1e17, 1e300, 12].map(cadence), [164, 165, null, null, null, null]);
+});
+
 test('treats track distances as metres', () => {
   const [r] = A.prepare([{ t: 0, type: 'Track Running', dist: 5000, seconds: 1500 }], 'km');
   assert.equal(r.metres, 5000);
@@ -270,12 +275,12 @@ test('notices a long break just before a comparison, counting every kind of run'
 
 test('suggests races by name, but not training for one', () => {
   const like = (title) => A.looksLikeRace({ title });
-  for (const t of ['10K race', 'Amsterdam Marathon', 'Half-marathon', 'Marat\u00f3n de Madrid', 'parkrun #12']) assert.ok(like(t), t);
+  for (const t of ['10K race', 'Amsterdam Marathon', 'Half-marathon', 'Marat\u00f3n de Villanueva', 'parkrun #12']) assert.ok(like(t), t);
   for (const t of ['Easy run', 'Race pace 3 x 2k', 'Marathon training', 'Tracey and me', 'Embrace the hills']) assert.ok(!like(t), t);
 });
 
 test('search ignores case, accents and word order', () => {
-  assert.ok(A.matches('Marat\u00f3n de Madrid 27 Apr 2025', 'madrid MARATON 2025'));
+  assert.ok(A.matches('Marat\u00f3n de Villanueva 4 May 2025', 'villanueva MARATON 2025'));
   assert.ok(!A.matches('Easy run 27 Apr 2025', 'easy 2024'));
 });
 

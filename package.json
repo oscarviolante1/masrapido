@@ -4,6 +4,7 @@
   "private": true,
   "description": "Training plan against actual runs, and long-term heart rate and cadence trends, from Garmin data that stays on your own computer",
   "license": "MIT",
+  "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test",
     "sync": "node scripts/garmin-sync.js",

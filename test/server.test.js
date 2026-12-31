@@ -5,7 +5,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { createMasRapido } = require('../scripts/server.js');
-const { plist } = require('../scripts/autostart.js');
+const { plist, guarded } = require('../scripts/autostart.js');
 
 const HOUR = 3600000;
 const PLAN = 'Date,Type,Distance km,Max HR,Pace,Details\n2027-01-05,Easy run,5,150,,\n';
@@ -147,6 +147,13 @@ test('a plan file with rows it cannot read is kept before it is replaced', async
   await save();
   assert.equal(fs.readFileSync(before, 'utf8'), byHand);
   assert.equal(fs.readFileSync(s.plan, 'utf8'), PLAN);
+});
+
+test('knows the folders macOS may keep a background program out of', () => {
+  const home = path.join(path.sep, 'Users', 'a');
+  assert.ok(guarded(path.join(home, 'Downloads', 'masrapido-main', 'scripts'), home));
+  assert.ok(!guarded(path.join(home, 'masrapido-main', 'scripts'), home));
+  assert.ok(!guarded(path.join(home, 'Downloads2'), home));
 });
 
 test('the Mac start-up file copes with unusual folder names', () => {

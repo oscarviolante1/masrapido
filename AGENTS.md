@@ -42,7 +42,7 @@ To see the app, open `index.html`. It starts with made-up runs.
 - **No hosting that stores runs, plans or keys.**
 - **Keep the service closed.** It listens on `127.0.0.1`, checks the `Host` header, wants `X-MasRapido` on every change, serves only listed files, and sends a strict content policy, so no inline scripts or styles. Opening it to a phone needs a passcode first.
 - **Never print, commit or log a Garmin key or token**, or put one in an error message.
-- **A cloud session cannot sync with Garmin.** Sign-in swaps the key for a token on the same address, and the cloud's stored secrets overwrite the token. Ask the runner to run it on their computer.
+- **Never sync from a cloud session.** It does not work there. Ask the runner to run it on their computer.
 - **Text from a CSV is untrusted.** Put it in with `textContent`, never `innerHTML`.
 - **Keep the storage keys** `running-performance-v1` and `masrapido-plan-v1`, or convert what is saved. Renaming them loses people's runs and plans.
 

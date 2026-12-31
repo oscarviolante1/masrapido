@@ -104,3 +104,14 @@ test('a run in both Garmin files is stored once, even if its time was rounded di
   const exported = A.parseGarmin('Activity Type,Date,Title,Distance,Time\nRunning,2025-01-02 07:00:00,x,8.00,00:45:01').runs;
   assert.equal(A.mergeRuns(exported, synced).length, 1);
 });
+
+test('odd entries in Garmin\u2019s list are skipped, and a list that never ends is stopped', async (t) => {
+  const odd = setup(garmin([null, 'x', 7, activity(1)]));
+  t.after(() => fs.rmSync(odd.home, { recursive: true }));
+  assert.equal((await odd.run()).count, 1);
+  let id = 0;
+  const endless = setup({ fetch: async (url) => ({ status: 200, text: async () => (url.endsWith('/token') ? 'pass' : JSON.stringify([activity(id++)])) }) });
+  t.after(() => fs.rmSync(endless.home, { recursive: true }));
+  await assert.rejects(endless.run(), /did not end/);
+  assert.ok(!fs.existsSync(path.join(endless.home, 'MasRapido')));
+});

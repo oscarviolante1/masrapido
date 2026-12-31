@@ -29,7 +29,12 @@ function plist({ node, script, log }) {
 `;
 }
 
-module.exports = { plist };
+// macOS can stop background programs from reading these folders, and downloads land in one of them.
+function guarded(folder, home) {
+  return ['Downloads', 'Desktop', 'Documents'].some((name) => (folder + path.sep).startsWith(path.join(home, name) + path.sep));
+}
+
+module.exports = { plist, guarded };
 
 async function main(what) {
   if (process.platform !== 'darwin') throw new Error('This works on a Mac only. Elsewhere, use: npm start');
@@ -61,7 +66,8 @@ async function main(what) {
     }
     await pause(250);
   }
-  throw new Error('MasRapido did not start. The reason should be in ' + log);
+  throw new Error('MasRapido did not start. ' + (guarded(__dirname, home)
+    ? 'macOS may be keeping it out of your Downloads, Desktop or Documents folder. Move the project\u2019s folder straight into your home folder and run this again. ' : '') + 'The reason should be in ' + log);
 }
 
 if (require.main === module) main(process.argv[2]).catch((e) => { console.error(e.message); process.exitCode = 1; });

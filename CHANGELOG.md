@@ -14,6 +14,8 @@
 - In Safari, a half-finished **Remove my runs** or **Remove plan** is taken back when you tap elsewhere. Before, one later tap removed everything.
 - After removing runs or the plan, the page shows that it was done.
 - On tablets, the month shows its weekly totals in full. Pale grey text is darker, and keyboard focus no longer hides behind the bottom bar.
+- A file with an impossible cadence no longer freezes Progress.
+- The README explains the terminal steps, updating, and where to keep the folder on a Mac.
 - Works with high-contrast colours, and screen readers hear what the trend charts say.
 - A change to the plan that could not be saved is taken back, and the reason stays in view.
 - A month that began before the plan, or ended after it, no longer counts those runs against the plan.

@@ -51,7 +51,7 @@
       const type = readType(get(r, 'type'));
       const km = A.parseNumber(get(r, 'distance km'));
       if (!(km > 0) && /\b(?:rest|off)\b/i.test(get(r, 'type'))) return;      // a day off is not a run
-      const bad = t === null ? 'date' : !type ? 'type' : !(km > 0) ? 'distance km' : null;
+      const bad = t === null ? 'date' : !type ? 'type' : !(km > 0 && km < 500) ? 'distance km' : null;
       if (bad) { unreadable.push({ row: i + 1, column: bad, value: get(r, bad), unclear: bad === 'date' && order === 'unclear' && A.parseDate(get(r, 'date'), 'dmy') !== null }); return; }
       // A limit that is not a heart rate, such as "zone 2", is shown with the details instead of lost.
       const limit = get(r, 'max hr'), maxHr = readMaxHr(limit) || A.parseNumber(limit);

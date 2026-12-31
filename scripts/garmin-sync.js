@@ -15,6 +15,7 @@ const LIST_PATH = '/activitylist-service/activities/search/activities';
 const KEY_PAGE = 'https://connect.garmin.com/app/settings/personalApiToken';
 const PAGE = 100;
 const TRIES = 5;
+const MOST_PAGES = 1000;     // far more activities than anyone has, so a list that never ends still stops
 
 /* An error whose message is written for the person running this. */
 class Problem extends Error {
@@ -60,7 +61,8 @@ async function signIn(key, io) {
 
 async function listActivities(token, io, progress) {
   const all = new Map();
-  for (let start = 0; ;) {
+  for (let start = 0, pages = 0; ; pages++) {
+    if (pages === MOST_PAGES) throw new Problem('Garmin\u2019s activity list did not end. Nothing was saved. Try again later.');
     const query = new URLSearchParams({ start, limit: PAGE, startDate: '2000-01-01' });
     const { status, body } = await request(BASE + LIST_PATH + '?' + query,
       { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }, io);
@@ -69,7 +71,7 @@ async function listActivities(token, io, progress) {
     try { page = JSON.parse(body || '[]'); } catch (e) { page = null; }
     if (!Array.isArray(page)) throw new Problem('Garmin\u2019s activity list was not in the expected form.');
     const before = all.size;
-    for (const a of page) all.set(a.activityId, a);
+    for (const a of page) if (a && typeof a === 'object') all.set(a.activityId, a);
     // Stop on an empty page, or one that repeats what we have, whatever page size Garmin chose.
     if (!page.length || all.size === before) return [...all.values()];
     start += page.length;
