@@ -36,6 +36,7 @@ The rules that follow from these are in `AGENTS.md`, and the calculations in `do
 
 ## Known gaps
 
+- The page fits phones, but there is no easy way to open it on one yet.
 - Not tested on a real iPhone, with a screen reader, or after a full restart of a Mac with the service on.
 - The one-run screen has only been tried with made-up runs.
 - The clear-change rule was tuned on simulated runners, not on many real ones.

@@ -515,6 +515,7 @@ async function picture(browser) {
   const p = await browser.newPage({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
   const phones = [], keep = async () => phones.push((await p.screenshot()).toString('base64'));
   await p.goto(page);
+  await p.addStyleTag({ content: '#example { display: none !important }' });   // the README says it under the picture
   await keep();
   await p.locator('#latest').tap();
   await p.waitForSelector('#run .measure');

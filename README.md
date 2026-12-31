@@ -1,6 +1,6 @@
 # MasRapido
 
-**See if you're getting faster.** [Try it](https://oscarviolante1.github.io/masrapido/) with made-up runs.
+**See if you're getting faster.**
 
 Follow a training plan, compare each run with your own averages, and see whether you are getting fitter, from years of Garmin runs. It checks each run against your plan by week and month, tracks heart rate and cadence **at the same pace** over time, and predicts race times.
 
@@ -11,11 +11,11 @@ Follow a training plan, compare each run with your own averages, and see whether
 ## Use it
 
 1. Download this repository (Code, then Download ZIP) and unzip it.
-2. Open `index.html` in your browser. There is nothing to install.
+2. Open `index.html` in your browser. There is nothing to install, and it starts with made-up runs.
 3. In [Garmin Connect](https://connect.garmin.com) on the web, set to English, go to Activities, then Running. Scroll until all your runs have loaded, then choose **Export CSV**.
 4. In MasRapido, open **Runs**, press **Load runs or plan** and pick the file. When you have new runs, load a newer CSV; runs you already have are not added twice.
 
-Your file is read in your browser and never uploaded. Your runs and race ticks are kept in that browser until you press **Remove my runs**. Safari may [delete them](https://webkit.org/tracking-prevention/) after about a week without a visit, unless you add MasRapido to your Home Screen, so keep the CSV.
+Your file is read in your browser and never uploaded. Your runs and race ticks are kept in that browser until you press **Remove my runs**. Safari may [delete them](https://webkit.org/tracking-prevention/) after about a week without a visit, so keep the CSV.
 
 ### Sync from Garmin instead (optional)
 
@@ -64,11 +64,7 @@ Date,Type,Distance km,Max HR,Pace,Details
 2027-06-20,Race,10,,4:50,Town 10K
 ```
 
-Types are easy, long, interval, threshold and race. Tap a planned run to change, move or delete it. **Save plan as a file** makes a copy you can load on another device. Loading a plan replaces the one you have.
-
-### On a phone
-
-Open the [Try it](https://oscarviolante1.github.io/masrapido/) address and load your file there. Your runs stay on the phone; each device keeps its own.
+Types are easy, long, interval, threshold and race. Tap a planned run to change, move or delete it. **Save plan as a file** makes a copy you can load in another browser or on another computer. Loading a plan replaces the one you have.
 
 ## What it shows
 

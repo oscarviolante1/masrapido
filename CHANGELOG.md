@@ -11,4 +11,4 @@ First version.
 - **Progress:** heart rate and cadence at the same pace over 12 months, 2 years or all time. A change is called clear only when it is bigger than your usual ups and downs.
 - **Race predictions** from 5 km to the marathon, checked against your past races.
 - **Your runs** from Garmin Connect's CSV, in kilometres or miles, or from an optional sync on your own computer. On a Mac, new runs can arrive by themselves.
-- Works on phones and computers, by tap, mouse or keyboard. Nothing is uploaded.
+- Fits phone and computer screens, by tap, mouse or keyboard. Nothing is uploaded.
