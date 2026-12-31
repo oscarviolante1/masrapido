@@ -114,8 +114,53 @@ test('a race is never predicted from itself, that day or later', () => {
 });
 
 test('no range until three races have been scored', () => {
-  assert.equal(A.errorRange([{ error: 0.1 }, { error: 0 }, { error: null }]), null);
-  assert.deepEqual(A.errorRange([{ error: 0.02 }, { error: 0.05 }, { error: 0.01 }]), { low: 0, high: 0.05, races: 3 });
+  const scored = (...errors) => errors.map((error) => ({ error, race: { metres: 10000 } }));
+  assert.equal(A.errorRange(scored(0.1, 0, null), 10000), null);
+  assert.deepEqual(A.errorRange(scored(0.02, 0.05, 0.01), 10000), { low: 0, high: 0.05, races: 3 });
+});
+
+test('a range uses only races of similar length', () => {
+  const scores = [0.01, 0.02, 0.03].map((error) => ({ error, race: { metres: 5000 } }));
+  assert.ok(A.errorRange(scores, 10000));
+  assert.equal(A.errorRange(scores, 42195), null);
+});
+
+test('no race is predicted from a run much shorter than it, but a longer run still counts', () => {
+  const run = (ago, km, seconds) => ({ t: Date.UTC(2026, 5, 1) - ago * A.DAY, type: 'Running', dist: km, seconds });
+  const now = Date.UTC(2026, 5, 2), short = run(1, 3.1, 744), long = run(3, 20, 7200);
+  assert.equal(A.predict(A.prepare([short], 'km'), 42195, now), null);
+  assert.equal(A.predict(A.prepare([short, long], 'km'), 42195, now).from.dist, 20);
+  assert.equal(A.predict(A.prepare([short, long], 'km'), 5000, now).from.dist, 3.1);
+});
+
+test('points out a prediction that rests on one run far ahead of the others', () => {
+  const run = (ago, km, seconds) => ({ t: Date.UTC(2026, 5, 1) - ago * A.DAY, type: 'Running', dist: km, seconds });
+  const now = Date.UTC(2026, 5, 2), easy = [run(2, 8, 2760), run(4, 8, 2740)];
+  assert.equal(A.predict(A.prepare(easy, 'km'), 10000, now).alone, false);
+  assert.equal(A.predict(A.prepare([run(1, 10, 1500), ...easy], 'km'), 10000, now).alone, true);
+  assert.equal(A.predict(A.prepare([...easy, run(1, 10, 1500)], 'km'), 10000, now).alone, true);
+  assert.equal(A.predict(A.prepare([easy[0]], 'km'), 10000, now).alone, false);
+});
+
+test('a file saved again by a spreadsheet, without seconds, adds nothing', () => {
+  const at = (text, dist, more) => ({ t: Date.parse(text + 'Z'), dist, ...more });
+  const first = [at('2026-12-21T07:10:23', 8, { race: true }), at('2026-12-21T18:00:05', 5)];
+  const again = [at('2026-12-21T07:10:00', 8), at('2026-12-21T18:00:00', 5)];
+  for (const [a, b] of [[first, again], [again, first]]) {
+    const merged = A.mergeRuns(a, b);
+    assert.deepEqual(merged.map((r) => r.t), a.map((r) => r.t));     // race ticks are stored under the first time
+    assert.equal(merged[0].race, true);
+  }
+  assert.equal(A.mergeRuns(first, [at('2026-12-21T07:10:00', 3)]).length, 3);
+  assert.equal(A.mergeRuns(first, [at('2026-12-21T07:10:40', 8)]).length, 3);
+});
+
+test('changing the unit keeps every run as long as it was', () => {
+  const runs = [{ t: 0, type: 'Running', dist: 8, seconds: 2700 }, { t: 1, type: 'Track Running', dist: 5000, seconds: 1500 }];
+  const miles = A.convert(runs, 'km', 'mi');
+  near(miles[0].dist, 4.971, 0.001);
+  A.prepare(miles, 'mi').forEach((r, i) => near(r.metres, [8000, 5000][i], 1e-6));
+  A.convert(miles, 'mi', 'km').forEach((r, i) => near(r.dist, runs[i].dist, 1e-9));
 });
 
 test('the demo runs load, are in km, and show the improvement built into them', () => {

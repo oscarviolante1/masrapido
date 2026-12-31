@@ -28,6 +28,7 @@ The rules that follow from these are in `AGENTS.md`, and the calculations in `do
 | Point out long breaks, but still show the change | It may be real, but part of it may be getting back into shape |
 | One run gets plain averages, and a rating against similar runs only | On averages alone, nearly every fast run looks high |
 | No overall score for a run | Pace, heart rate and cadence have no shared good direction |
+| No race predicted from a run less than 1/2.5 of its length, and ranges only from similar races | A hard 3 km gave a marathon time, and three 5 km races gave a marathon range two minutes wide (31 December 2026) |
 | No distance per heartbeat | It is not adjusted for pace, so it can contradict the heart rate chart |
 | Each type of run is judged on what matters for it | An easy run is about effort, a long run about distance |
 | The example plan cannot be changed | The first run added starts the runner's own plan, so made-up and real never mix |
@@ -40,14 +41,13 @@ The rules that follow from these are in `AGENTS.md`, and the calculations in `do
 - Not tested on a real iPhone, with a screen reader, or after a full restart of a Mac with the service on.
 - The one-run screen has only been tried with made-up runs.
 - The clear-change rule was tuned on simulated runners, not on many real ones.
-- A race can be predicted from a run much shorter than it, or from one run far better than all others. Ranges are past misses, not a promise.
+- A prediction still uses one run far better than all others. The page asks the runner to check it, because it may be a real race.
 
 ## Next
 
-1. Predict no race from a run much shorter than it, or from one outlier, and say what ranges mean.
-2. The Garmin export steps on the Runs screen, and a more useful first screen without a plan.
-3. Laps from Garmin, so interval and threshold runs can be checked repeat by repeat, and left out of trends.
-4. The last six runs together, and the same run a year ago.
+1. The Garmin export steps on the Runs screen, and a more useful first screen without a plan.
+2. Laps from Garmin, so interval and threshold runs can be checked repeat by repeat, and left out of trends.
+3. The last six runs together, and the same run a year ago.
 
 ## Not now
 

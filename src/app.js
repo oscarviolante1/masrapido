@@ -22,6 +22,9 @@
       if (s && Array.isArray(s.runs) && s.runs.length) {
         // Version 0.1.0 also put the run's length after a bar in each race key.
         s.races = s.races.map((k) => k.split('|')[0]);
+        // It also kept one mark for all runs when a file did not say its unit.
+        if (s.unsure) s.runs = s.runs.map((r) => ({ ...r, unsure: true }));
+        delete s.unsure;
         state = s;
         return;
       }
@@ -110,7 +113,8 @@
     $('clear').hidden = state.demo || Home.on();     // they would come straight back from the computer
     $('unit').value = state.unit;
     // The unit sits with the rarely used buttons, unless the file left it open.
-    const place = $(state.unsure ? 'files' : 'manage');
+    const unsure = state.runs.some((r) => r.unsure), place = $(unsure ? 'files' : 'manage');
+    $('unit-text').textContent = unsure ? 'Distances in my file' : 'Show distances in';
     if ($('unit-label').parentNode !== place) place.append($('unit-label'));
     $('example').hidden = !state.demo;
     $('example-load').hidden = !$('view-runs').hidden;
@@ -201,13 +205,14 @@
 
   function drawRaces(runs, races, last) {
     const scores = A.scoreRaces(runs, races);
-    const range = A.errorRange(scores);
+    let ranges = false;
     const rows = RACES.map(([name, metres]) => {
       const p = A.predict(runs, metres, last + 1);
-      if (!p) return [name, '\u2013', '\u2013'];
-      const far = metres / p.from.metres > 2.5;
-      return [[name, 'from ' + p.from.title + ', ' + date(p.from.t), far ? 'a long stretch from ' + distance(p.from.metres) : ''], time(p.seconds),
-        range ? time(p.seconds * (1 + range.low)) + ' to ' + time(p.seconds * (1 + range.high)) : 'needs 3 races'];
+      if (!p) return [[name, 'needs a longer recent run'], '\u2013', '\u2013'];
+      const range = A.errorRange(scores, metres);
+      if (range) ranges = true;
+      return [[name, 'from ' + p.from.title + ', ' + date(p.from.t), p.alone && !races.has(p.from.key) ? 'much faster than your other runs, so check that it is right' : ''], time(p.seconds),
+        range ? time(p.seconds * (1 + range.low)) + ' to ' + time(p.seconds * (1 + range.high)) : 'needs 3 similar races'];
     });
     const none = !A.predict(runs, 5000, last + 1);
     if (none) $('predictions').replaceChildren();
@@ -215,12 +220,12 @@
     $('predict-note').textContent = none ? 'Predictions need an outdoor run of at least 3 km in the last ' + A.PREDICT_DAYS + ' days.' : 'From your best run of the last ' + A.PREDICT_DAYS + ' days, as of ' + date(last) + '. If you have not run hard lately, expect to beat these.';
     const list = scores.slice().reverse();
     $('score-note').textContent = !list.length ? 'Tick your races on the Runs screen. Each one is then predicted using only the runs before it.'
-      : range ? 'Each race predicted using only the runs before it. These misses set the ranges.'
-        : 'Each race predicted using only the runs before it. Tick at least three races to get ranges.';
+      : 'Each race predicted using only the runs before it. ' + (ranges ? 'These misses set the ranges, which are not a promise.'
+        : 'A range needs three ticked races of similar length.');
     if (list.length) {
       table($('scores'), [{ name: 'Race', className: 'title' }, 'Predicted', 'Result'], list.map((s) => [
         [s.race.title, date(s.race.t) + ', ' + distance(s.race.metres)],
-        s.predicted ? time(s.predicted) : 'no recent runs', 
+        s.predicted ? time(s.predicted) : 'no long enough run before it',
         [time(s.race.seconds), s.predicted ? (Math.abs(s.error) * 100).toFixed(1) + '% ' + (s.error > 0 ? 'slower' : 'faster') : '']]));
     } else $('scores').replaceChildren();
   }
@@ -298,8 +303,7 @@
       // All runs are kept in one unit, so a file in the other one is converted.
       if (!unit) unit = parsed.unit;
       if (!parsed.unit && parsed.runs.length) unsure = true;
-      const factor = unit && parsed.unit && parsed.unit !== unit ? (parsed.unit === 'mi' ? A.MILE / A.KM : A.KM / A.MILE) : 1;
-      added = added.concat(parsed.runs.map((r) => ({ ...r, dist: r.dist * factor })));
+      added = added.concat(parsed.unit ? A.convert(parsed.runs, parsed.unit, unit) : parsed.runs.map((r) => ({ ...r, unsure: true })));
       unreadable = unreadable.concat(parsed.unreadable);
       otherSports += parsed.otherSports;
     }
@@ -307,9 +311,10 @@
     if (!added.length) throw new Error('There are no runs in this file' + (otherSports ? ', only other activities' : '') + '. In Garmin Connect, open Activities, choose Running, then export the CSV.');
     const before = state.demo ? [] : state.runs;
     const runs = A.mergeRuns(before, added);
-    const known = new Set(before.map(A.keyOf));
-    const marked = added.filter((r) => r.race && !known.has(A.keyOf(r))).map(A.keyOf);
-    state = { runs, unit: unit || 'km', races: [...new Set((state.demo ? [] : state.races).concat(marked))], demo: false, unsure };
+    // A race is ticked once, when Garmin first says so, so one unticked here stays that way.
+    const already = new Set(before.filter((r) => r.race).map(A.keyOf));
+    const marked = runs.filter((r) => r.race && !already.has(A.keyOf(r))).map(A.keyOf);
+    state = { runs, unit: unit || 'km', races: [...new Set((state.demo ? [] : state.races).concat(marked))], demo: false };
     return { fresh: runs.length - before.length, marked, unreadable, otherSports, unsure, saved: save() };
   }
 
@@ -352,7 +357,15 @@
   });
   $('period').addEventListener('change', render);
   $('pace').addEventListener('change', (e) => { paceChoice = Number(e.target.value); render(); });
-  $('unit').addEventListener('change', (e) => { state.unit = e.target.value; paceChoice = null; save(); render(); });
+  $('unit').addEventListener('change', (e) => {
+    // Runs from a file that did not say its unit are read again in the chosen one. All others are converted.
+    state.runs = state.runs.map((r) => (r.unsure ? r : A.convert([r], state.unit, e.target.value)[0]));
+    state.unit = e.target.value; paceChoice = null;
+    if (!save()) say('This browser would not save your choice, so it will be lost when you close the page.', true);
+    render();
+  });
+  // Another tab changed the runs. Without this, the next save here would undo it.
+  window.addEventListener('storage', (e) => { if (e.key === STORE || e.key === null) { restore(); render(true); } });
   const redrawRuns = () => drawRuns(current, new Set(state.races));
   $('more').addEventListener('click', () => { shown += 50; redrawRuns(); });
   $('find').addEventListener('input', () => { shown = 20; redrawRuns(); });

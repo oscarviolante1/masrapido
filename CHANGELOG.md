@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Choosing miles or kilometres now shows the same runs in that unit. Before, 8 km became 8 miles.
+- A marathon is no longer predicted from a much shorter run, and each range uses only races of similar length. A prediction resting on one run far faster than your others says so.
+- A file saved again by a spreadsheet no longer adds every run twice.
+- A race marked in Garmin is ticked even if the run was loaded before.
+- With MasRapido open in two tabs, one no longer undoes the other's changes to your runs.
 - A change to the plan that could not be saved is taken back, and the reason stays in view.
 - A month that began before the plan, or ended after it, no longer counts those runs against the plan.
 - In a week without a plan, screen readers hear only the distance run.

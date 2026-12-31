@@ -13,6 +13,8 @@
   const PREDICT_DAYS = 120;   // predictions use the last 120 days
   const SHORTEST = 2000;      // metres; shorter runs are mostly warm-up
   const RIEGEL = 1.06;
+  const STRETCH = 2.5;        // a run says little about a race more than this many times its length
+  const ALONE = 1.1;          // a best run this far ahead of the next may be a mistake, such as a bike ride
   const SLOWEST = 1.2;        // m/s, about 13:50 per km; slower is mostly walking
   const FASTEST = 7;
   const DRIFT_PAIRS = 4;      // neighbouring blocks needed to measure a runner's own drift
@@ -136,10 +138,29 @@
   // Nobody starts two runs in the same second, and Garmin rounds times differently in different files.
   const keyOf = (run) => new Date(run.t).toISOString().slice(0, 19);
 
+  /* The later copy of a run wins, but keeps its first start time, which race ticks are stored under.
+     Spreadsheets drop the seconds from times, so a run at 7:10 is the one at 7:10:23 if as long. */
   function mergeRuns(a, b) {
-    const seen = new Map();
-    for (const run of a.concat(b)) seen.set(keyOf(run), run);
+    const MINUTE = 60000, seen = new Map(), minutes = new Map();
+    for (const run of a.concat(b)) {
+      const minute = Math.floor(run.t / MINUTE), near = minutes.get(minute) || [];
+      const old = seen.get(keyOf(run)) || near.map((key) => seen.get(key)).find((r) =>
+        (r.t % MINUTE === 0 || run.t % MINUTE === 0) && Math.abs(r.dist / run.dist - 1) < 0.01);
+      const merged = old ? { ...run, t: old.t, race: !!(run.race || old.race) } : run;
+      if (!old) minutes.set(minute, near.concat(keyOf(run)));
+      seen.set(keyOf(merged), merged);
+    }
     return [...seen.values()].sort((x, y) => x.t - y.t);
+  }
+
+  // Garmin lists track runs in metres, whatever the unit; read as km they would be impossibly fast.
+  const inMetres = (r, factor) => r.dist * factor / r.seconds > 8 && r.dist / r.seconds < 8;
+
+  /* The same runs with their distances in the other unit. */
+  function convert(runs, from, to) {
+    if (from === to) return runs;
+    const factor = from === 'mi' ? MILE : KM;
+    return runs.map((r) => (inMetres(r, factor) ? r : { ...r, dist: r.dist * factor / (to === 'mi' ? MILE : KM) }));
   }
 
   /* The CSV never says whether distances are km or miles. Steps x stride length does:
@@ -159,9 +180,7 @@
   function prepare(runs, unit) {
     const factor = unit === 'mi' ? MILE : KM;
     return runs.map((r) => {
-      let metres = r.dist * factor;
-      // Garmin lists track runs in metres; read as km they would be impossibly fast.
-      if (metres / r.seconds > 8 && r.dist / r.seconds < 8) metres = r.dist;
+      const metres = inMetres(r, factor) ? r.dist : r.dist * factor;
       const speed = metres / r.seconds;
       // Some exports count one foot only.
       const cadence = r.cadence && r.cadence < 110 ? r.cadence * 2 : r.cadence;
@@ -392,15 +411,17 @@
   // Riegel's formula: a time at one distance, carried to another.
   const riegel = (seconds, from, to) => seconds * Math.pow(to / from, RIEGEL);
 
-  /* The best recent run, judged by the time it implies at `metres`. */
+  /* The best recent run long enough to say something about `metres`, judged by the time it implies there.
+     `alone` marks one far ahead of all the others: a real race, or a mistake in the recording. */
   function predict(runs, metres, before) {
-    let best = null;
+    let best = null, next = Infinity;
     for (const r of runs) {
-      if (!r.steady || r.metres < 3000 || r.t >= before || r.t < before - PREDICT_DAYS * DAY) continue;
+      if (!r.steady || r.metres < 3000 || r.metres * STRETCH < metres || r.t >= before || r.t < before - PREDICT_DAYS * DAY) continue;
       const seconds = riegel(r.seconds, r.metres, metres);
-      if (!best || seconds < best.seconds) best = { seconds, from: r };
+      if (!best || seconds < best.seconds) { next = best ? best.seconds : next; best = { seconds, from: r }; }
+      else next = Math.min(next, seconds);
     }
-    return best;
+    return best && { ...best, alone: next < Infinity && next / best.seconds > ALONE };
   }
 
   /* Predicts each marked race using only runs from earlier days. */
@@ -412,9 +433,11 @@
     });
   }
 
-  /* From the most optimistic to the most pessimistic past miss; needs three scored races. */
-  function errorRange(scores) {
-    const errors = scores.map((s) => s.error).filter((e) => e !== null);
+  /* From the most optimistic to the most pessimistic past miss, in races of similar length to `metres`;
+     needs three of them. Misses at 5 km say nothing about a marathon. */
+  function errorRange(scores, metres) {
+    const similar = (s) => Math.max(s.race.metres / metres, metres / s.race.metres) <= STRETCH;
+    const errors = scores.filter((s) => s.error !== null && similar(s)).map((s) => s.error);
     if (errors.length < 3) return null;
     return { low: Math.min(0, ...errors), high: Math.max(0, ...errors), races: errors.length };
   }
@@ -436,7 +459,7 @@
 
   const api = {
     DAY, KM, MILE, PREDICT_DAYS, SIMILAR_MIN, parseCsv, parseNumber, parseDate, dateOrder, parseGarmin,
-    mergeRuns, keyOf, detectUnit, prepare, usualSpeed, samePace, change, breakBefore, monthly,
+    mergeRuns, convert, keyOf, detectUnit, prepare, usualSpeed, samePace, change, breakBefore, monthly,
     riegel, predict, scoreRaces, errorRange, looksLikeRace, looksMixed, matches, rateRun,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

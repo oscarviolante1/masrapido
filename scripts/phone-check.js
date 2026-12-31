@@ -383,6 +383,48 @@ async function details(browser) {
       await p.reload();
       return below && beside && await top('#unit') < await top('#runs');
     },
+    'choosing miles shows the same runs in miles, also after loading more': async (p) => {
+      const list = (from) => runs([0, 1, 2, 3].map((i) => 'Running,' + day(-from - i) + ' 08:00:00,Made up,8,00:46:00,150,170,1.02')).replace('Avg HR', 'Avg HR,Avg Run Cadence,Avg Stride Length');
+      const shown = async () => (await p.locator('#runs tbody tr').allInnerTexts()).map((t) => /[\d.]+ (km|mi)/.exec(t)[0]).join();
+      const all = (text, n) => Array(n).fill(text).join();
+      await load(p, list(40));
+      await tab(p, 'Runs');
+      await p.selectOption('#unit', 'mi');
+      const once = await shown();
+      await load(p, list(38));
+      const more = await shown();
+      await p.reload();
+      const later = await shown();
+      await p.selectOption('#unit', 'km');
+      return once === all('5.0 mi', 4) && more === all('5.0 mi', 6) && later === more && await shown() === all('8.0 km', 6);
+    },
+    'a file that does not say its unit is read again in the chosen one': async (p) => {
+      await load(p, runs(['Running,' + day(-40) + ' 08:00:00,Made up,5,00:46:00,150']));
+      await tab(p, 'Runs');
+      await p.selectOption('#unit', 'mi');
+      return /5\.0 mi/.test(await p.innerText('#runs'));
+    },
+    'a race marked in Garmin is ticked even if the run was here, but only once': async (p) => {
+      const file = (type) => 'Activity Type,Date,Title,Distance,Distance Unit,Time,Event Type\nrunning,' + day(-40) + ' 08:00:00,Made up,10,km,00:46:00,' + type;
+      const box = p.locator('#runs input[type=checkbox]'), ticked = () => box.isChecked();
+      await load(p, file(''));
+      await tab(p, 'Runs');
+      const before = await ticked();
+      await load(p, file('race'));
+      const after = await ticked();
+      await box.uncheck();
+      await load(p, file('')); await load(p, file('race'));
+      return !before && after && !(await ticked());
+    },
+    'a second tab does not undo the first': async (p) => {
+      const other = await p.context().newPage();
+      await other.goto(page);
+      await load(p, runs(['Running,' + day(-40) + ' 08:00:00,Made up,5,00:46:00,150']));
+      await other.waitForFunction(() => document.getElementById('example').hidden);
+      await load(other, runs(['Running,' + day(-41) + ' 08:00:00,Made up,5,00:46:00,150']));
+      await p.waitForFunction(() => document.querySelectorAll('#runs tbody tr').length === 2);
+      return true;
+    },
     'the header does not offer to load on the screen for loading': async (p) => { await tab(p, 'Runs'); return !(await p.getByText('Load your own').isVisible()); },
     '\u201cno clear change\u201d is not put as no improvement': async (p) => {
       const note = p.getByText('not that you have not improved');
