@@ -23,6 +23,8 @@ To update, download it again and open the new `index.html`. If your runs are not
 
 This saves exporting by hand. It runs on your own computer and uses Garmin's official Personal API.
 
+**For personal use only.** Garmin offers this API for [your own data and non-commercial use](https://developer.garmin.com/gc-developer-program/personal/personal-faq/), so use your own key, for your own runs. MasRapido is a free personal project: it makes no money from Garmin's API and never receives your key or data.
+
 1. Install [Node](https://nodejs.org) (the version marked LTS, 22 or newer).
 2. Create a key on [Garmin's Personal API page](https://connect.garmin.com/app/settings/personalApiToken).
 3. Move the unzipped folder, `masrapido-main`, into your home folder. Open Terminal (on Windows, PowerShell), type `cd ~/masrapido-main` and press Enter. Then run:

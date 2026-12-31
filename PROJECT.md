@@ -19,6 +19,7 @@ The rules that follow from these are in `AGENTS.md`, and the calculations in `do
 | Built from scratch, not a fork | To stay small. [activity-analysis](https://github.com/KodAgge/activity-analysis) does more and is an alternative |
 | Reads a CSV, from Garmin's own export or the sync script | The export needs no key, and the sync saves repeating it. Both give one average per run |
 | Everything stays in the browser, or on the runner's own computer | Health data is private, and nothing needs installing to try it |
+| Not commercial, and each runner uses their own Garmin key | Garmin's Personal API is for a person's own data, and its terms forbid commercial use (read 31 December 2026). An app that fetched other people's runs would need Garmin's business programme |
 | With the service on, the plan is a file on the computer | So every browser there shows the same plan |
 | New runs are fetched when the last ones are four hours old, or half an hour when the page opens | Recent enough after a run, without asking Garmin all day |
 | Compare at the same pace | Raw heart rate and cadence mostly show how fast each run was |
