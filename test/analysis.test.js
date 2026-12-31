@@ -35,7 +35,7 @@ test('reads quoted titles, thousands separators, blanks and skips other sports',
 });
 
 test('explains a file that is not a Garmin activity list', () => {
-  assert.throws(() => A.parseGarmin('a,b\n1,2'), /"Date", "Distance", "Time"/);
+  assert.throws(() => A.parseGarmin('a,b\n1,2'), /missing: Date, Distance, Time\./);
 });
 
 test('tells km from miles by stride length, in metres or feet', () => {

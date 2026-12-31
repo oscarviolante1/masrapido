@@ -7,9 +7,10 @@ MasRapido shows runners their training plan against what they ran, and their lon
 ```bash
 npm test             # calculations, plan, sync and service; no dependencies
 npm run test:phone   # the page at phone sizes with real taps
+BROWSER=webkit npm run test:phone   # the same in Safari's engine
 ```
 
-`test:phone` needs Playwright in this folder: `npm install --no-save playwright`, then `npx playwright install chromium`. Add a folder to save screenshots: `npm run test:phone -- shots`.
+`test:phone` needs Playwright in this folder: `npm install --no-save playwright`, then `npx playwright install chromium webkit`. Add a folder to save screenshots: `npm run test:phone -- shots`.
 
 To see the app, open `index.html`. It starts with made-up runs.
 
@@ -64,7 +65,7 @@ To see the app, open `index.html`. It starts with made-up runs.
 ## Before finishing a change
 
 1. Add a test for any calculation, plan, sync or service change, and a check in `scripts/phone-check.js` for new screen behaviour.
-2. Run both commands above, and look at the page if its appearance changed.
+2. Run the commands above, and look at the page if its appearance changed.
 3. Add a line for runners under "Unreleased" in `CHANGELOG.md`, and update `PROJECT.md` if a decision or the next step changed.
 4. If the look changed, remake the README picture: `npm run test:phone -- picture`.
 

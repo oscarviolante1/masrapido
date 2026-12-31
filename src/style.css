@@ -10,6 +10,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--page); }
+::placeholder { color: var(--muted); opacity: 1; }
 body { margin: 0; min-height: 100vh; overflow-x: clip; background: var(--page); color: var(--ink); font: 500 .9375rem/1.45 var(--face); font-variant-numeric: lining-nums; }
 .top, main > div, .notice, footer { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: var(--side); }
 p, h1, h2 { margin: 0; } b, strong { font-weight: 600; }
@@ -31,7 +32,7 @@ h1 { display: flex; align-items: center; gap: 9px; font-size: 1.0625rem; line-he
 .sync .button { flex: none; }
 .sync.error { flex-basis: 100%; justify-content: space-between; color: var(--off); padding-bottom: 8px; } .sync.error span { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
 .example { font-size: .8125rem; color: var(--muted); margin-left: auto; text-align: right; } .example a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; color: var(--ink); }
-.notice { font-weight: 600; } .notice:not(:empty) { padding-block: 12px 0; } .notice.error { color: var(--off); }
+.notice { font-weight: 600; } .notice:focus { outline: none; } .notice:not(:empty) { padding-block: 12px 0; } .notice.error { color: var(--off); }
 .notice.error:not(:empty) { position: sticky; top: 0; z-index: 4; padding-bottom: 12px; background: var(--page); }
 .button { display: inline-block; font: 600 .875rem/1.45 var(--face); min-height: 44px; padding: 11px 16px; border-radius: 6px; border: 1px solid var(--field); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
 .button:hover { border-color: var(--ink); }
@@ -50,7 +51,7 @@ h1 { display: flex; align-items: center; gap: 9px; font-size: 1.0625rem; line-he
 .next-km small { font-size: 1.125rem; letter-spacing: 0; font-weight: 500; margin-left: -.1em; }
 .next-aim { order: 4; overflow-wrap: anywhere; }
 .weeks { min-width: 0; grid-column: 2; }
-.weeks-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.weeks-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; } #weeks-title { white-space: nowrap; }
 #race { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 14px; font-size: .875rem; color: var(--muted); text-align: right; } #race strong { color: var(--ink); white-space: nowrap; }
 .key { display: flex; gap: 18px; padding-left: 38px; margin-top: 4px; font-size: .75rem; color: var(--muted); }
 .key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--mark); vertical-align: -1px; } .key .planned::before { background: var(--plan); }
@@ -93,7 +94,7 @@ button.weekrow:hover, .weekrow.chosen { background: var(--band); }
 .date { position: absolute; left: 6px; top: 6px; }
 .type-mark { font-style: normal; margin-bottom: 1px; }
 .cell.missed b { text-decoration: line-through; }
-.cell.now .date { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; } .cell.outside { opacity: .45; }
+.cell.now .date { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; } .cell.outside { opacity: .9; }
 .sum { flex-direction: column; align-items: flex-end; justify-content: flex-end; padding: 0 6px 7px 0; color: var(--muted); font-variant-numeric: lining-nums tabular-nums; } .sum b { font-size: .875rem; color: var(--ink); }
 
 /* ---------- Changing a run ---------- */
@@ -170,8 +171,12 @@ a.open { display: block; min-height: 44px; text-decoration: none; } a.open span 
 @media (max-width: 1000px) {
   #view-plan .hero, .lead { grid-template-columns: 210px minmax(0, 1fr); } .lead { gap: 0 32px; }
 }
+@media (max-width: 830px) {
+  .planner { grid-template-columns: minmax(0, 1fr); }     /* the month needs the whole width for its totals */
+}
 @media (max-width: 760px) {
   :root { --side: 16px; }
+  html { scroll-padding-bottom: 80px; }      /* keeps what has the focus clear of the bottom bar */
   .top { column-gap: 10px; min-height: 52px; flex-wrap: nowrap; } .top:has(.sync.error) { flex-wrap: wrap; }
   .example { font-size: .75rem; }
   .top:has(.sync:not([hidden])) h1 span { position: absolute; clip-path: inset(50%); }
@@ -207,4 +212,10 @@ a.open { display: block; min-height: 44px; text-decoration: none; } a.open span 
   td.title { min-width: 5.5em; } td.tick label { min-width: 44px; }
   #predictions td:last-child { white-space: normal; }
   .how { max-width: 8em; }
+  #edit-date { padding-inline: 8px 2px; }
+}
+@media (forced-colors: active) {
+  .tabs a:not([aria-current]), .switch button[aria-pressed="false"] { border-color: Canvas; }
+  .chart text { fill: CanvasText !important; stroke: none !important; } .chart .band { fill: none; }
+  .key span::before { forced-color-adjust: none; }
 }

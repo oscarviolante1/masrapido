@@ -19,14 +19,14 @@
   <p id="example" class="example" hidden><span id="example-text"></span> <a id="example-load" href="#runs">Load your own</a></p>
 </header>
 <main>
-  <p id="notice" class="notice" role="status"></p>
+  <p id="notice" class="notice" role="status" tabindex="-1"></p>
   <div id="view-plan" data-show="week">
     <div class="hero">
       <section id="next" class="next" aria-label="Next run" hidden></section>
       <section id="weeks" class="weeks" aria-labelledby="weeks-title"><div class="weeks-head"><h2 id="weeks-title"></h2><p id="race"></p></div><div class="chart" id="weeks-chart"></div><p class="key" aria-hidden="true"><span class="ran">Run</span><span class="planned">Planned</span></p></section>
     </div>
     <a id="latest" class="latest" hidden></a>
-    <div id="plan-hint" class="hint" hidden><p id="plan-hint-text"></p><button id="plan-load" class="button primary" type="button">Load a file</button></div>
+    <div id="plan-hint" class="hint" hidden><p id="plan-hint-text"></p><button id="plan-load" class="button primary" type="button">Load runs or plan</button></div>
     <div class="sheet">
     <div class="switch"><button id="show-week" type="button" aria-pressed="true">Week</button><button id="show-month" type="button" aria-pressed="false">Month</button></div>
     <div class="planner">
@@ -41,7 +41,7 @@
         <div class="stepper"><button id="month-back" type="button" aria-label="Earlier month">&#8249;</button><h2 id="month-title"></h2><button id="month-next" type="button" aria-label="Later month">&#8250;</button></div>
         <p class="total" id="month-total"></p>
         <div id="calendar"></div>
-        <p class="quiet">Bold is done, grey is planned, crossed out is missed. Letters are the types of run below. Tap a week to open it.</p>
+        <p class="quiet">Blue is done, grey is planned, crossed out is missed. Letters are the types of run below. Tap a week to open it.</p>
         <div class="types" id="month-types"></div>
       </section>
     </div>

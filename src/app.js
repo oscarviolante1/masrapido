@@ -146,7 +146,7 @@
         reading(field + '-reading', now.value.toFixed(0) + ' ' + unit, ...(!c ? ['no earlier runs to compare with'] : c.clear ? [unit + ' ' + span(c), by(c)]
           : [by(c) + ' ' + unit + ' ' + span(c) + (heat ? ', but at a different time of year, so heat may explain it' : ', no clear change')]));
       } else $(field + '-reading').textContent = '';
-      C.trendChart($(field), { ...series, from, to: last, format: (v) => v.toFixed(1), color: 'var(--mark)', height, tick: String, label: name + ' at the same pace over time',
+      C.trendChart($(field), { ...series, from, to: last, format: (v) => v.toFixed(1), color: 'var(--mark)', height, tick: String, label: name + ' at the same pace over time' + (now ? ': ' + $(field + '-reading').textContent : ''),
         tip: (p, l) => [Math.round(p.value) + ' ' + unit + ' at the same pace', p.run[field] + ' ' + unit + ' recorded', ...(l.value ? ['Average ' + l.value.toFixed(1)] : []), ...detail(p)],
         empty: 'Not enough runs with ' + name.toLowerCase() + (paceChoice ? ' at this pace. Try your usual pace.' : now && days !== 'all' ? ' in this period. Try a longer one.' : ' to show a trend.') });
       // Difference between the chosen pace and one 10 seconds quicker, in the runner's own unit.
@@ -344,6 +344,9 @@
   // Asks on the button itself: pop-up questions are blocked in some phone and embedded browsers.
   const disarm = () => { delete $('clear').dataset.sure; $('clear').textContent = 'Remove my runs'; };
   $('clear').addEventListener('blur', disarm);
+  // Safari does not focus a button that is clicked, so there it never loses the focus either.
+  document.addEventListener('pointerdown', (e) => { if (e.target !== $('clear')) disarm(); });
+  window.addEventListener('hashchange', disarm);
   $('clear').addEventListener('click', () => {
     if (!$('clear').dataset.sure) {
       $('clear').dataset.sure = 'yes';
@@ -353,7 +356,7 @@
     disarm();
     try { localStorage.removeItem(STORE); } catch (e) { /* nothing was stored */ }
     paceChoice = null; resetList();
-    loadDemo(); say('Your runs were removed.'); render();
+    loadDemo(); say('Your runs were removed.'); render(); showNotice(); $('notice').focus({ preventScroll: true });
   });
   $('period').addEventListener('change', render);
   $('pace').addEventListener('change', (e) => { paceChoice = Number(e.target.value); render(); });
@@ -382,6 +385,7 @@
     for (const a of document.querySelectorAll('.tabs a')) {
       if (a.hash === (view === 'run' ? from.hash : '#' + view)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     }
+    document.title = { plan: 'Plan', progress: 'Progress', runs: 'Runs', run: 'One run' }[view] + ' - MasRapido';
     render();
   }
   // A run goes back to the screen it was opened from, at the same place and with the same link in focus.
@@ -396,7 +400,7 @@
     const land = isRun ? document.querySelector('.run-title') : returned && [...document.links].find((a) => a.hash === old && a.offsetParent);
     if (land) land.focus({ preventScroll: true });
   });
-  PlanView.onChange((text, error) => { say(text, error); render(); });
+  PlanView.onChange((text, error, land) => { say(text, error); render(); if (land) { showNotice(); $('notice').focus({ preventScroll: true }); } });
 
   /* ---------- With MasRapido's own service on this computer ---------- */
   let seen = null, busy = false;      // the sync whose runs are on screen, and whether one is under way

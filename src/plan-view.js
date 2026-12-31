@@ -289,7 +289,7 @@
     for (const k in P.TYPES) type.add(new Option(P.TYPES[k], k, false, k === (p ? p.type : 'easy')));
     field(f, 'Type', type);
     const km = field(f, 'Distance (' + unit + ')', input('text', p ? inUnit(p.km) : '', { inputMode: 'decimal' }));
-    const hr = field(f, 'Heart rate under', input('text', p && p.maxHr, { inputMode: 'numeric' }));
+    const hr = field(f, 'Heart rate under (bpm)', input('text', p && p.maxHr, { inputMode: 'numeric' }));
     const oldPace = p ? paceOf(p) || p.pace : '';
     const pace = field(f, 'Pace per ' + (unit === 'mi' ? 'mile' : 'km'), input('text', oldPace, { placeholder: unit === 'mi' ? '7:30' : '4:40' }));
     const note = field(f, 'Details', input('text', p && p.note, { placeholder: '5 \u00d7 800 m' }), true);
@@ -310,6 +310,7 @@
         : hr.value.trim() && !(beats >= 80 && beats <= 220) ? 'Enter a heart rate between 80 and 220, or leave it empty.'
         : pace.value.trim() && pace.value !== oldPace && !P.paceSeconds(pace.value) ? 'Enter a pace, such as ' + pace.placeholder + ', or leave it empty.' : '';
       error.textContent = wrong;
+      for (const [box, name] of [[date, 'day'], [km, 'distance'], [hr, 'heart rate'], [pace, 'pace']]) box.setAttribute('aria-invalid', String(wrong.includes(name)));
       if (wrong) return;
       // An untouched distance or pace is kept exactly, so miles do not drift with each save.
       const next = { t: P.dayOf(t), type: type.value, km: p && far === inUnit(p.km) ? p.km : far * perUnit(), maxHr: beats,
@@ -382,10 +383,12 @@
   });
   const disarm = () => { delete $('plan-clear').dataset.sure; $('plan-clear').textContent = 'Remove plan'; };
   $('plan-clear').addEventListener('blur', disarm);
+  document.addEventListener('pointerdown', (e) => { if (e.target !== $('plan-clear')) disarm(); });   // for Safari, as in app.js
+  window.addEventListener('hashchange', disarm);
   $('plan-clear').addEventListener('click', () => {
     if (!$('plan-clear').dataset.sure) { $('plan-clear').dataset.sure = 'yes'; $('plan-clear').textContent = 'Remove the whole plan?'; return; }
     disarm(); own = null; save(); week = null; editing = null;
-    ready('Your plan was removed.');
+    ready('Your plan was removed.', false, true);
   });
 
   /* ---------- For the screen of one run ---------- */

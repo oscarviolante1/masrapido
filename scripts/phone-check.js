@@ -1,15 +1,17 @@
 /* Uses the page as someone on a phone would. Run: npm run test:phone [-- folder-for-screenshots]
-   With `-- picture` it only remakes docs/screenshot.png. */
+   With `-- picture` it only remakes docs/screenshot.png. BROWSER=webkit uses Safari's engine instead of Chrome's. */
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
-const { chromium, devices } = require('playwright');
+const playwright = require('playwright');
+const { devices } = playwright;
 const { demoCsv } = require('../src/demo.js');
 const os = require('node:os');
 const { createMasRapido } = require('./server.js');
 
 const page = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 const shots = process.argv[2];
+const engine = playwright[process.env.BROWSER || 'chromium'];
 const HEAD = 'Activity Type,Date,Distance,Time\n';
 let failures = 0;
 
@@ -361,11 +363,11 @@ async function details(browser) {
       const wide = await Promise.all(['#period', '#pace'].map(async (id) => (await p.locator(id).boundingBox()).width));
       return wide.every((w) => w > 160);
     },
-    'without a plan no day is called rest, and Load a file opens the files': async (p) => {
+    'without a plan no day is called rest, and the button opens the files': async (p) => {
       await load(p, runs(['Running,' + day(-40) + ' 08:00:00,Made up,5,00:30:00,150']));
       await tab(p, 'Plan');
       const files = p.waitForEvent('filechooser', { timeout: 2000 });
-      await p.getByText('Load a file').tap();
+      await p.locator('#plan-load').tap();
       return !!(await files) && !/Rest/.test(await p.innerText('#days'));
     },
     'too few runs for a trend get one sentence': async (p) => {
@@ -443,6 +445,27 @@ async function details(browser) {
       await save(other);
       return await count() === 3;
     },
+    'a half-finished Remove is taken back by a tap elsewhere, and removing is confirmed in view': async (p) => {
+      await load(p, runs(Array.from({ length: 25 }, (_, i) => 'Running,' + day(-40 - i) + ' 08:00:00,Made up,5,00:30:00,150')));
+      await tab(p, 'Runs');
+      await p.locator('#clear').tap();
+      const asked = await p.innerText('#clear');
+      await p.locator('#view-runs h2').tap();
+      const back = await p.innerText('#clear');
+      await p.locator('#clear').tap(); await p.locator('#clear').tap();
+      const box = await p.locator('#notice').boundingBox();
+      return /\?/.test(asked) && back === 'Remove my runs' && /removed/.test(await p.innerText('#notice')) && box.y >= 0 && box.y < 500 && await focus(p) === 'notice';
+    },
+    'the focus stays clear of the bottom bar': async (p) => {
+      await tab(p, 'Runs');
+      await p.locator('#find').focus();
+      for (let i = 0; i < 14; i++) {
+        await p.keyboard.press('Tab');
+        const hidden = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement !== document.body && !document.activeElement.closest('.tabs') && r.bottom > document.querySelector('.tabs').getBoundingClientRect().top; });
+        if (hidden) return false;
+      }
+      return true;
+    },
     'the header does not offer to load on the screen for loading': async (p) => { await tab(p, 'Runs'); return !(await p.getByText('Load your own').isVisible()); },
     '\u201cno clear change\u201d is not put as no improvement': async (p) => {
       const note = p.getByText('not that you have not improved');
@@ -452,7 +475,7 @@ async function details(browser) {
       return quiet && /no clear change/.test(await p.innerText('#hr-reading')) && await note.isVisible();
     },
   };
-  for (const name in cases) {
+  const one = async (name) => {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
     context.setDefaultTimeout(4000);
     const p = await context.newPage();
@@ -462,7 +485,10 @@ async function details(browser) {
     const passed = await cases[name](p).catch((e) => { error = e.message.split('\n')[0]; return false; });
     check(name, passed && !error, error);
     await context.close();
-  }
+  };
+  // Four at a time: each has its own page, so they cannot disturb each other.
+  const waiting = Object.keys(cases);
+  await Promise.all([1, 2, 3, 4].map(async () => { while (waiting.length) await one(waiting.shift()); }));
 }
 
 /* The page as served by MasRapido's own service, with a stand-in for Garmin. */
@@ -598,6 +624,11 @@ async function desktop(browser) {
   await p.goto(page);
   check('desktop, week and month show together', await p.isVisible('#days') && await p.isVisible('#calendar'));
   if (shots) await p.screenshot({ path: path.join(shots, 'desktop-plan.png') });
+  for (const width of [768, 800, 840]) {
+    await p.setViewportSize({ width, height: 1024 });
+    check('tablet, ' + width + ' px, the month shows its totals', await p.evaluate(() => { const c = document.getElementById('calendar'); return c.scrollWidth <= c.clientWidth && [...c.querySelectorAll('.sum span')].every((e) => e.getClientRects().length < 2 && e.offsetHeight < 20); }));
+  }
+  await p.setViewportSize({ width: 1280, height: 900 });
   await p.click('.tabs a[href="#progress"]');
   await p.hover('#hr svg');
   check('desktop, hover shows details', await p.isVisible('#hr .tip'));
@@ -626,13 +657,13 @@ async function picture(browser) {
 
 (async () => {
   if (shots === 'picture') {
-    const browser = await chromium.launch();
+    const browser = await engine.launch();
     await picture(browser);
     await browser.close();
     return;
   }
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await engine.launch();
   await Promise.all([
     phone(browser, 'iPhone 13', devices['iPhone 13']),
     phone(browser, 'Pixel 7', devices['Pixel 7']),

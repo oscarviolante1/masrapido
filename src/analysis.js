@@ -106,8 +106,8 @@
     header.forEach((h, i) => { col[h.toLowerCase()] = i; });
     const missing = REQUIRED.filter((name) => !(name.toLowerCase() in col));
     if (missing.length) {
-      throw new Error('This file has no ' + missing.map((m) => '"' + m + '"').join(', ') +
-        ' column. Use the CSV from Garmin Connect\u2019s Activities page, with Garmin Connect set to English.');
+      throw new Error('This does not look like a Garmin runs file or a plan. It is missing: ' + missing.join(', ') +
+        '. In Garmin Connect, set to English, export the CSV from the Activities page. Save a spreadsheet as CSV first.');
     }
     const get = (r, name) => (name in col ? r[col[name]] : '');
     const runs = [], unreadable = [];

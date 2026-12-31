@@ -11,6 +11,10 @@
 - With MasRapido's own service, rows it cannot read in your plan file are pointed out, and the file is kept before it is changed.
 - Heart rates such as "145 bpm" or "<145", and paces a spreadsheet wrote as 00:05:40, are understood in a plan.
 - With two runs planned on one day, a run counts for the one it fits best.
+- In Safari, a half-finished **Remove my runs** or **Remove plan** is taken back when you tap elsewhere. Before, one later tap removed everything.
+- After removing runs or the plan, the page shows that it was done.
+- On tablets, the month shows its weekly totals in full. Pale grey text is darker, and keyboard focus no longer hides behind the bottom bar.
+- Works with high-contrast colours, and screen readers hear what the trend charts say.
 - A change to the plan that could not be saved is taken back, and the reason stays in view.
 - A month that began before the plan, or ended after it, no longer counts those runs against the plan.
 - In a week without a plan, screen readers hear only the distance run.
