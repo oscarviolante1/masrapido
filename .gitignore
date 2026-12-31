@@ -1,0 +1,24 @@
+# Running data, plans and keys never belong in this repository
+*.csv
+*.csv.*
+*.xlsx
+*.xls
+*.numbers
+*.ods
+*.fit
+*.fit.*
+*.gpx
+*.gpx.*
+*.tcx
+*.tcx.*
+*.zip
+data/
+MasRapido/
+.masrapido/
+garmin-key*
+.env*
+*.log
+
+shots/
+node_modules/
+.DS_Store
