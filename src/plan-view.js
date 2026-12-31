@@ -13,6 +13,7 @@
   let editing = null;          // a planned run, or 'new'
   let ready = () => {};        // tells the page something changed
   let changes = 0;             // counts changes to the plan made here
+  let kept = null;             // the plan as the service last had it
 
   const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const plan = () => own || (demo ? example : []);
@@ -26,7 +27,14 @@
     changes++;
     // With MasRapido's own service, the plan lives in a file on the computer instead of in this browser.
     if (Home.on()) {
-      (read ? Home.savePlan(own && P.toCsv(own)) : Promise.reject()).catch(() => ready('Your plan could not be saved. Check that MasRapido is running on this computer, then make the change again.', true));
+      const turn = changes, sent = own;
+      (read ? Home.savePlan(sent && P.toCsv(sent)) : Promise.reject()).then(() => { kept = sent; }, () => {
+        if (turn !== changes) return;          // a later change holds this one too, and answers for both
+        // Shows what is really saved, so a lost change does not look kept.
+        own = kept; editing = null;
+        ready('Your plan could not be saved. Check that MasRapido is running on this computer, then make the change again.', true);
+        $('add').focus({ preventScroll: true });
+      });
       return true;
     }
     try { own ? localStorage.setItem(STORE, JSON.stringify({ items: own })) : localStorage.removeItem(STORE); return true; } catch (e) { return false; }
@@ -188,10 +196,10 @@
     $('lap-note').textContent = paced ? 'Interval and threshold runs are not checked on pace, because one average per run cannot show each repeat.' : '';
   }
 
-  function total(box, sum) {
+  function total(box, sum, apart) {
     box.replaceChildren();
-    el('strong', '', inUnit(sum.ran) + (sum.planned ? '' : ' ' + unit), box);
-    el('span', '', sum.planned ? 'of ' + dist(sum.planned) : sum.ran ? 'run, nothing planned' : 'nothing planned', box);
+    el('strong', '', inUnit(sum.ran) + (sum.planned && !apart ? '' : ' ' + unit), box);
+    el('span', '', sum.planned && apart ? 'run, ' + dist(sum.planned) + ' planned' : sum.planned ? 'of ' + dist(sum.planned) : sum.ran ? 'run, nothing planned' : 'nothing planned', box);
   }
 
   function drawTypes(box, sum) {
@@ -208,7 +216,9 @@
   function drawMonth(items, matched, now) {
     const end = addMonths(month, 1), sum = P.totals(items, matched, month, end);
     $('month-title').textContent = show(month, { month: 'long', year: 'numeric' });
-    total($('month-total'), sum);
+    // Runs from before or after the plan are not held against it.
+    const planned = (t) => t >= P.weekOf(items[0].t) && t < P.weekOf(items[items.length - 1].t) + WEEK;
+    total($('month-total'), sum, matched.extra.some((r) => r.t >= month && r.t < end && items.length && !planned(r.t)));
     const box = $('calendar');
     box.replaceChildren();
     const head = el('div', 'weekrow head', undefined, box);
@@ -218,7 +228,7 @@
       const weekSum = P.totals(items, matched, w, w + WEEK);
       const row = el('button', 'weekrow' + (w === week ? ' chosen' : ''), undefined, box);
       row.type = 'button';
-      row.setAttribute('aria-label', 'Week of ' + dayMonth(w) + ', ' + inUnit(weekSum.ran) + ' of ' + dist(weekSum.planned) + '. Show this week');
+      row.setAttribute('aria-label', 'Week of ' + dayMonth(w) + ', ' + (weekSum.planned ? inUnit(weekSum.ran) + ' of ' + dist(weekSum.planned) : dist(weekSum.ran)) + '. Show this week');
       for (let t = w; t < w + WEEK; t += DAY) {
         const p = items.find((x) => x.t === t), extra = matched.extra.find((r) => P.dayOf(r.t) === t);
         const outside = t < month || t >= end ? ' outside' : '';
@@ -322,7 +332,7 @@
     const before = changes, csv = await Home.plan();
     if (read && (editing || changes !== before)) return;
     const first = !own;
-    own = csv === null ? null : P.parsePlan(csv).items;
+    own = kept = csv === null ? null : P.parsePlan(csv).items;
     read = true;
     if (first) week = null;
   }

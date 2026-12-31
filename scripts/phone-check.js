@@ -335,6 +335,20 @@ async function details(browser) {
       const row = await p.locator('#days .day').first().boundingBox();
       return row.y > 0 && row.y + row.height < 568 - 54;
     },
+    'the month compares runs with the plan only where there was one': async (p) => {
+      const both = async (plan) => {
+        await p.setInputFiles('#file', [runs(['Running,2026-03-02 08:00:00,Made up,5,00:30:00,150', 'Running,2026-03-20 08:00:00,Made up,5,00:30:00,150']), 'Date,Type,Distance km\n' + plan]
+          .map((text, i) => ({ name: i + '.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })));
+        await p.waitForFunction((n) => document.getElementById('notice').textContent.includes('plan with ' + n), plan.split('\n').length);
+        await tab(p, 'Plan');
+        await p.locator('#show-month').tap();
+        return (await p.locator('#month-total > *').allInnerTexts()).join(' ') + '; ' + await p.locator('button.weekrow').nth(1).getAttribute('aria-label');
+      };
+      const later = await both('2026-03-20,Easy,8'), whole = await both('2026-03-02,Easy,8\n2026-03-20,Easy,8');
+      if (later !== '10 km run, 8 km planned; Week of 2 Mar, 5 km. Show this week') throw new Error(later);
+      if (whole !== '10 of 16 km; Week of 2 Mar, 5 of 8 km. Show this week') throw new Error(whole);
+      return true;
+    },
     'large text does not overlap in the month': async (p) => {
       await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; document.getElementById('show-month').click(); });
       return p.evaluate(() => {
@@ -494,6 +508,21 @@ async function atHome(browser) {
   await p.locator('#sync-now').tap();
   await synced();
   ok('a stopped service is explained', /not running/.test(await p.innerText('#sync-text')) && /8 /.test(await total()));
+  const before = await p.innerText('#days');
+  await p.locator('#add').tap();
+  await p.getByLabel('Distance (km)').fill('77');
+  await p.getByRole('button', { name: 'Add run' }).tap();
+  await p.waitForFunction(() => /could not be saved/.test(document.getElementById('notice').textContent));
+  const seen = () => p.evaluate(() => { const r = document.getElementById('notice').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+  ok('a run that could not be saved is not shown as planned', await p.innerText('#days') === before);
+  await p.locator('#add').scrollIntoViewIfNeeded();
+  ok('and the reason is in view', await seen());
+  if (shots) await p.screenshot({ path: path.join(shots, 'own-service-not-saved.png') });
+  await p.locator('.tabs a', { hasText: 'Runs' }).tap();
+  await p.locator('#plan-clear').tap();
+  await p.locator('#plan-clear').tap();
+  await p.waitForFunction(() => /could not be saved/.test(document.getElementById('notice').textContent));
+  ok('a plan that could not be removed is still there', await p.isVisible('#plan-clear') && await seen());
   await context.close();
   fs.rmSync(home, { recursive: true });
 }

@@ -32,6 +32,7 @@ h1 { display: flex; align-items: center; gap: 9px; font-size: 1.0625rem; line-he
 .sync.error { flex-basis: 100%; justify-content: space-between; color: var(--off); padding-bottom: 8px; } .sync.error span { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
 .example { font-size: .8125rem; color: var(--muted); margin-left: auto; text-align: right; } .example a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; color: var(--ink); }
 .notice { font-weight: 600; } .notice:not(:empty) { padding-block: 12px 0; } .notice.error { color: var(--off); }
+.notice.error:not(:empty) { position: sticky; top: 0; z-index: 4; padding-bottom: 12px; background: var(--page); }
 .button { display: inline-block; font: 600 .875rem/1.45 var(--face); min-height: 44px; padding: 11px 16px; border-radius: 6px; border: 1px solid var(--field); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
 .button:hover { border-color: var(--ink); }
 .button.primary { background: var(--mark); border-color: var(--mark); color: #fff; position: relative; }

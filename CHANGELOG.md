@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A change to the plan that could not be saved is taken back, and the reason stays in view.
+- A month that began before the plan, or ended after it, no longer counts those runs against the plan.
+- In a week without a plan, screen readers hear only the distance run.
+
 ## 0.1.0 (31 December 2026)
 
 First version.
