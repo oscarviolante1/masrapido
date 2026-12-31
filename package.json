@@ -1,0 +1,15 @@
+{
+  "name": "masrapido",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Training plan against actual runs, and long-term heart rate and cadence trends, from Garmin data that stays on your own computer",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "sync": "node scripts/garmin-sync.js",
+    "test:phone": "node scripts/phone-check.js",
+    "start": "node scripts/server.js",
+    "auto:on": "node scripts/autostart.js on",
+    "auto:off": "node scripts/autostart.js off"
+  }
+}

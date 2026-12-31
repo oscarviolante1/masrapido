@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MasRapido</title>
+<meta name="claude:search" content="A running dashboard that reads a Garmin Connect CSV in the browser. It checks runs against a training plan by week and month, and shows heart rate and cadence at the same pace over time, distance per month, and race predictions checked against past races. Opens with made-up runs.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="MasRapido">
+<link rel="icon" href="src/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="src/icon.png">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="top">
+  <h1><svg class="logo" viewBox="0 0 492 330" aria-hidden="true"><path d="M16 330V154A138 138 0 0 1 292 154V330M62 330V154A92 92 0 0 1 246 154V330M108 330V154A46 46 0 0 1 200 154V330M246 51.1A138 138 0 0 1 476 154V330M274.8 87.2A92 92 0 0 1 430 154V330M292 154A46 46 0 0 1 384 154V330"/></svg><span>MasRapido</span></h1>
+  <nav class="tabs" aria-label="Screens"><a href="#plan">Plan</a><a href="#progress">Progress</a><a href="#runs">Runs</a></nav>
+  <div id="sync" class="sync" hidden><span id="sync-text" role="status"></span><button id="sync-now" class="button" type="button">Sync now</button></div>
+  <p id="example" class="example" hidden><span id="example-text"></span> <a id="example-load" href="#runs">Load your own</a></p>
+</header>
+<main>
+  <p id="notice" class="notice" role="status"></p>
+  <div id="view-plan" data-show="week">
+    <div class="hero">
+      <section id="next" class="next" aria-label="Next run" hidden></section>
+      <section id="weeks" class="weeks" aria-labelledby="weeks-title"><div class="weeks-head"><h2 id="weeks-title"></h2><p id="race"></p></div><div class="chart" id="weeks-chart"></div><p class="key" aria-hidden="true"><span class="ran">Run</span><span class="planned">Planned</span></p></section>
+    </div>
+    <a id="latest" class="latest" hidden></a>
+    <div id="plan-hint" class="hint" hidden><p id="plan-hint-text"></p><button id="plan-load" class="button primary" type="button">Load a file</button></div>
+    <div class="sheet">
+    <div class="switch"><button id="show-week" type="button" aria-pressed="true">Week</button><button id="show-month" type="button" aria-pressed="false">Month</button></div>
+    <div class="planner">
+      <section class="week" aria-labelledby="week-title">
+        <div class="stepper"><button id="week-back" type="button" aria-label="Earlier week">&#8249;</button><div><h2 id="week-title" tabindex="-1"></h2><span id="week-number" class="quiet"></span></div><button id="week-next" type="button" aria-label="Later week">&#8250;</button></div>
+        <p class="total" id="week-total"></p>
+        <div id="days"></div>
+        <button id="add" class="button" type="button">Add a run</button>
+        <p class="quiet" id="lap-note"></p>
+      </section>
+      <section class="month" aria-labelledby="month-title">
+        <div class="stepper"><button id="month-back" type="button" aria-label="Earlier month">&#8249;</button><h2 id="month-title"></h2><button id="month-next" type="button" aria-label="Later month">&#8250;</button></div>
+        <p class="total" id="month-total"></p>
+        <div id="calendar"></div>
+        <p class="quiet">Bold is done, grey is planned, crossed out is missed. Letters are the types of run below. Tap a week to open it.</p>
+        <div class="types" id="month-types"></div>
+      </section>
+    </div>
+    </div>
+  </div>
+  <div id="view-progress" hidden>
+  <p id="too-few" class="empty" hidden>To show trends, MasRapido needs at least three outdoor runs of 2 km or more within six weeks, with heart rate or cadence.</p>
+  <section id="lead" class="hero lead">
+    <div class="said"><h2>Heart rate at the same pace</h2><p class="reading" id="hr-reading"></p>
+      <p class="quiet">Lower at the same pace usually means fitter.</p>
+      <p class="quiet" id="hr-unclear">“No clear change” means it could be chance, not that you have not improved. Smaller improvements often do not show.</p>
+    </div>
+  <div class="controls">
+    <label><span>Period</span>
+      <select id="period"><option value="365">Last 12 months</option><option value="730">Last 2 years</option><option value="all">All time</option></select>
+    </label>
+    <label><span>Compare at pace</span>
+      <select id="pace"></select>
+    </label>
+  </div>
+    <div class="chart" id="hr"></div>
+    <p class="quiet" id="hr-note"></p>
+  </section>
+  <div class="sheet">
+  <div class="pair">
+    <section id="on-cadence"><h2>Cadence at the same pace</h2><p class="reading" id="cadence-reading"></p><div class="chart" id="cadence"></div><p class="quiet" id="cadence-note"></p></section>
+    <section><h2>Distance per month</h2><p class="reading" id="month-reading"></p><div class="chart" id="month"></div><p class="quiet">All runs, including treadmill and trail.</p></section>
+  </div>
+  <div class="pair">
+    <section><h2>Race predictions</h2><p class="quiet" id="predict-note"></p><div class="scroll" id="predictions"></div></section>
+    <section><h2>How past predictions did</h2><p class="quiet" id="score-note"></p><div class="scroll" id="scores"></div></section>
+  </div>
+  </div>
+  </div>
+  <div id="view-runs" hidden>
+  <section class="hero files-lead">
+    <p class="reading" id="runs-reading"></p>
+  </section>
+  <section class="sheet">
+    <p class="quiet" id="files-note" hidden></p>
+    <div id="files" class="files"><label class="button primary">Load runs or plan<input id="file" type="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" multiple></label></div>
+    <h2>Your runs</h2>
+    <p class="quiet">Tap a run to compare it with your averages. Tick your races. Predictions on Progress are checked against them.</p>
+    <div class="finder">
+      <label>Find a run <input id="find" type="search" placeholder="Name, month or distance" autocomplete="off"></label>
+      <span id="found" class="quiet" role="status"></span>
+    </div>
+    <div id="likely" class="likely" hidden><p id="likely-text"></p><button id="likely-show" class="button" type="button"></button></div>
+    <div class="scroll" id="runs"></div>
+    <button id="more" class="button" type="button">Show more runs</button>
+    <div id="manage" class="files manage"><button id="plan-save" class="button" type="button" hidden>Save plan as a file</button><button id="plan-clear" class="button" type="button" hidden>Remove plan</button><button id="clear" class="button" type="button" hidden>Remove my runs</button>
+    <label id="unit-label" class="unit">Distances in my file
+      <select id="unit"><option value="km">Kilometres</option><option value="mi">Miles</option></select>
+    </label>
+    </div>
+  </section>
+  </div>
+  <div id="view-run" hidden>
+    <a id="back" class="back" href="#runs">‹ All runs</a>
+    <div id="run"></div>
+  </div>
+</main>
+<footer class="quiet">Your runs and plan stay on this device and are never uploaded. It is an analysis tool, not medical advice.</footer>
+<script src="src/analysis.js"></script>
+<script src="src/plan.js"></script>
+<script src="src/demo.js"></script>
+<script src="src/charts.js"></script>
+<script src="src/home.js"></script>
+<script src="src/plan-view.js"></script>
+<script src="src/run-view.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
